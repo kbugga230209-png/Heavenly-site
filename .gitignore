@@ -1,0 +1,14 @@
+# Verification / tooling artifacts
+node_modules/
+artifacts/
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python bytecode (repo ships zero Python, kept for tooling safety)
+__pycache__/
+*.py[cod]

@@ -1,0 +1,15 @@
+{
+  "name": "heavenly-site",
+  "version": "2.0.0",
+  "private": true,
+  "description": "HEAVENLY — Tactical Combat Dossier. Static three.js site; this manifest only exists to run the layout/runtime verifier.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "verify": "node tests/verify-site.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  },
+  "license": "MIT"
+}
