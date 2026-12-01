@@ -1,0 +1,72 @@
+name: Site Verification
+
+on:
+  push:
+    branches: ["main", "arena/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Syntax, Assets & Headless Layout
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: JavaScript syntax check
+        run: |
+          node --check app.js
+          node --check tests/verify-site.mjs
+
+      - name: Assert Three.js is the vendored build (no CDN dependency)
+        run: |
+          grep -q '"./vendor/three.module.min.js"' index.html
+          test -s vendor/three.module.min.js
+          if grep -q "cdn.jsdelivr.net" index.html; then
+            echo "index.html must not depend on a third-party CDN for three.js"; exit 1
+          fi
+
+      - name: Assert no unresolved local asset references
+        run: |
+          missing=0
+          for ref in $(grep -oE '(src|href)="[^"]+"' index.html \
+                        | sed 's/.*="//;s/"$//' \
+                        | grep -vE '^(#|https://|data:)'); do
+            [ -e "$ref" ] || { echo "Missing local asset: $ref"; missing=1; }
+          done
+          exit $missing
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright-core install --with-deps chromium || npx playwright-core install chromium
+
+      - name: Serve site & run headless verification
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/ >/dev/null && break
+            sleep 0.5
+          done
+          BASE_URL=http://127.0.0.1:8000/ node tests/verify-site.mjs
+          STATUS=$?
+          kill $SERVER_PID || true
+          exit $STATUS
+
+      - name: Upload layout screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-screenshots
+          path: artifacts/screenshots/
+          if-no-files-found: ignore
